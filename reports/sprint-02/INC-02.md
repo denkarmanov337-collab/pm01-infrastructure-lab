@@ -47,3 +47,36 @@
 
 ```sql
 GRANT INSERT ON s2_lt.shipments TO s2_reader;
+## 6. Минимальное исправление и обоснование
+
+Время исправления: Fri Dec 18 09:27:50 UTC 2026.
+
+Выполнено:
+
+    REVOKE INSERT ON s2_lt.shipments FROM s2_reader;
+
+Обоснование: минимально возвращает матрицу S2-02 (читатель — только SELECT), не затрагивает роль s2_editor, схему, таблицу и данные, не требует пересоздания БД.
+
+## 7. Повторные проверки разрешения и отказа, API, итог
+
+- \dp s2_lt.shipments: s2_reader=r/labuser, s2_editor=arw/labuser.
+- s2_reader: SELECT — 3 строки; INSERT с явным id=999 -> ERROR: permission denied for table shipments; ROLLBACK.
+- s2_editor: SELECT — 3 строки; INSERT 0 1; UPDATE 1; DELETE -> ERROR: permission denied for table shipments; ROLLBACK.
+- curl -i http://127.0.0.1:8080/api/health -> HTTP/1.1 200 OK, {"status":"ok","database":"connected","service":"pm01-tickets"}.
+- Итог: политика доступа восстановлена, API и БД работают штатно, тестовые изменения отменены ROLLBACK.
+
+## 8. Рекомендации и личный вклад каждого
+
+### Профилактика
+
+- После любых изменений прав проверять \dp и information_schema.role_table_grants.
+- Не выдавать ролям только для чтения права INSERT/UPDATE/DELETE.
+- Тестовые изменения данных выполнять только в транзакции с ROLLBACK.
+- Учитывать разделение прав на таблицу и последовательность (serial/identity).
+
+### Распределение ролей и личный вклад
+
+- Координатор и общий отчёт (denkarmanov337-collab / danevic406): подготовил ветку sprint-02/incident-02, восстановил стенд LT-21, запустил --prepare, зафиксировал нарушение до исправления (09:22:05 UTC), выполнил минимальный REVOKE INSERT (09:27:50 UTC), провёл повторные проверки и curl /api/health (200 OK), составил общий отчёт reports/sprint-02/INC-02.md.
+- S2-01 Linux/ACL: work/sprint-02/LT-21/linux.md, check-service.sh.
+- S2-02 PostgreSQL: work/sprint-02/LT-21/roles.sql, db.md.
+- S2-03 Сеть / Packet Tracer: work/sprint-02/LT-21/network.md, karmanov.pkt.
