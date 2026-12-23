@@ -11,6 +11,8 @@ const pool = new pg.Pool({
   max: 3,
   connectionTimeoutMillis: 2500
 });
+pool.on('error', (err) => { console.error('Unexpected DB pool error', err); });
+
 const company = process.env.COMPANY || 'TechStore';
 const variant = process.env.VARIANT || '1.1';
 const unitCode = process.env.UNIT_CODE || 'TS-11';
